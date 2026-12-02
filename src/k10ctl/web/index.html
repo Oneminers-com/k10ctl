@@ -1,0 +1,1424 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SuperScalar K10 · k10ctl</title>
+  <style>
+    :root {
+      --bg: #0f141c;
+      --sidebar: #141b26;
+      --panel: #18202c;
+      --panel-2: #1e2837;
+      --border: #2a3648;
+      --text: #e6edf5;
+      --muted: #8b9bb4;
+      --brand: #3cc693;
+      --blue: #4682ff;
+      --ok: #3cc693;
+      --warn: #e3a835;
+      --crit: #ff4d5a;
+      --purple: #a87ffb;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13.5px; line-height: 1.45;
+      display: flex; overflow: hidden;
+    }
+
+    /* ---- Left Sidebar (Antminer layout) ---- */
+    .sidebar {
+      width: 230px; min-width: 230px; background: var(--sidebar); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; height: 100vh; user-select: none;
+    }
+    .brand {
+      padding: 16px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #3cc693, #2b7fff);
+      display: flex; align-items: center; justify-content: center; font-weight: 800; color: #09121a; font-size: 13px;
+    }
+    .brand-text strong { display: block; font-size: 14px; letter-spacing: 0.3px; }
+    .brand-text span { font-size: 11px; color: var(--muted); }
+
+    .miner-picker {
+      padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px;
+    }
+    .miner-picker label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+    .miner-picker-row { display: flex; gap: 5px; }
+
+    .nav { flex: 1; overflow-y: auto; padding: 10px 8px; }
+    .nav-group-label {
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px;
+      color: var(--muted); padding: 12px 12px 4px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+      padding: 9px 12px; border-radius: 7px; border: none; background: transparent;
+      color: var(--muted); font-size: 13.5px; cursor: pointer; margin-bottom: 2px;
+      transition: background .12s, color .12s;
+    }
+    .nav-item:hover { background: rgba(255,255,255,.04); color: var(--text); }
+    .nav-item.active { background: rgba(70,130,255,.16); color: #fff; font-weight: 600; }
+    .nav-item .ico { width: 18px; text-align: center; opacity: .9; }
+
+    .sidebar-foot {
+      padding: 10px 14px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted);
+      display: flex; justify-content: space-between;
+    }
+    .sidebar-foot a { color: var(--muted); text-decoration: none; }
+    .sidebar-foot a:hover { color: var(--brand); }
+
+    /* ---- Main Column: Header + Content + Footer ---- */
+    .main-col { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+
+    .topbar {
+      height: 58px; min-height: 58px; background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 0 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .miner-title { font-size: 16px; font-weight: 700; white-space: nowrap; }
+    .algo-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; font-size: 12px;
+    }
+    .algo-pill .k { color: var(--muted); }
+    .algo-pill .v { color: var(--brand); font-weight: 600; text-transform: uppercase; }
+    .topbar-right { display: flex; align-items: center; gap: 14px; }
+
+    /* Locate Miner LED Toggle Switch (Antminer style) */
+    .switch-box {
+      display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;
+      padding: 4px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+    .switch-box.on { border-color: rgba(60,198,147,.65); color: var(--brand); }
+    .switch-pill {
+      position: relative; width: 36px; height: 19px; background: #364152; border-radius: 999px;
+      transition: background .2s;
+    }
+    .switch-pill::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px;
+      border-radius: 50%; background: #fff; transition: transform .2s;
+    }
+    .switch-box.on .switch-pill { background: var(--brand); }
+    .switch-box.on .switch-pill::after { transform: translateX(17px); }
+
+    .content-scroll { flex: 1; overflow-y: auto; padding: 18px 22px 26px; }
+
+    .footerbar {
+      min-height: 48px; background: var(--panel); border-top: 1px solid var(--border);
+      padding: 8px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 12px;
+    }
+    .footer-meta { display: flex; flex-wrap: wrap; gap: 16px; color: var(--muted); }
+    .footer-meta strong { color: var(--text); font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .footer-actions { display: flex; gap: 8px; }
+
+    /* ---- Pages ---- */
+    .page { display: none; max-width: 1320px; margin: 0 auto; }
+    .page.active { display: block; }
+
+    /* ---- Cards & Tables ---- */
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 18px 20px; margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 14.5px; font-weight: 600; margin: 0 0 14px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* 4 Status Indicator Cards (Antminer dashboard.html) */
+    .status-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+    @media (max-width: 960px) { .status-4 { grid-template-columns: repeat(2, 1fr); } }
+    .stat-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .stat-card h4 { margin: 0 0 4px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+    .stat-card .big { font-size: 20px; font-weight: 700; font-family: ui-monospace, monospace; }
+    .stat-ring {
+      width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; text-transform: uppercase; border: 3px solid var(--ok); color: var(--ok);
+    }
+    .stat-ring.abn { border-color: var(--crit); color: var(--crit); }
+    .stat-ring.warn { border-color: var(--warn); color: var(--warn); }
+
+    .badge {
+      display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px;
+      font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
+    }
+    .st-mining { background: rgba(60,198,147,.18); color: var(--ok); }
+    .st-stopping { background: rgba(227,168,53,.18); color: var(--warn); }
+    .st-loading, .st-checksum, .st-programming { background: rgba(168,127,251,.18); color: var(--purple); }
+    .st-offline, .st-unknown { background: rgba(255,77,90,.18); color: var(--crit); }
+
+    /* Inputs & Buttons */
+    input[type="text"], input[type="number"], input[type="password"], select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 7px 10px; font-size: 13px; width: 100%;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--blue); }
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 7px 13px; font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    button:hover { border-color: var(--blue); }
+    button.btn-blue { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+    button.btn-blue:hover { filter: brightness(1.08); }
+    button.btn-green { background: var(--brand); border-color: var(--brand); color: #09131a; font-weight: 600; }
+    button.btn-red { background: rgba(255,77,90,.15); border-color: rgba(255,77,90,.55); color: #ff7c86; }
+    button.btn-warn { background: rgba(227,168,53,.16); border-color: rgba(227,168,53,.55); color: #f0c05a; }
+    button.btn-sm { padding: 4px 9px; font-size: 12px; }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; font-size: 12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .muted { color: var(--muted); }
+
+    /* Bitmain Settings Page (miner.html style) */
+    .form-table td { border-bottom: none; padding: 7px 8px; vertical-align: middle; }
+    .form-table th { border-bottom: 1px solid var(--border); padding: 6px 8px; }
+    .pool-label { width: 78px; text-align: right; color: var(--muted); font-weight: 600; white-space: nowrap; }
+    .tip-q {
+      display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px;
+      border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font-size: 10px;
+      margin-left: 4px; cursor: help;
+    }
+    .setup-row {
+      display: grid; grid-template-columns: 220px 260px 1fr; gap: 12px; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid rgba(42,54,72,.5);
+    }
+    @media (max-width: 820px) { .setup-row { grid-template-columns: 1fr; } }
+    .check-inline { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+    .caution-txt { color: var(--crit); font-size: 12px; }
+
+    /* Charts & Boards */
+    .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .chart-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .chart-title { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+    svg.spark { width: 100%; height: 105px; display: block; }
+
+    .boards-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 980px) { .boards-grid { grid-template-columns: 1fr; } }
+    .board-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+    .chip {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px 4px; text-align: center; font-family: ui-monospace, monospace; font-size: 11.5px;
+    }
+
+    /* Banners, Result Box, Progress */
+    .banner {
+      padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px;
+      background: rgba(70,130,255,.12); border: 1px solid rgba(70,130,255,.35); color: #a7c5ff;
+    }
+    .banner.warn { background: rgba(227,168,53,.13); border-color: rgba(227,168,53,.45); color: #f0c05a; }
+    .banner.crit { background: rgba(255,77,90,.14); border-color: rgba(255,77,90,.45); color: #ff98a0; }
+    .result-box {
+      margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 12px;
+      background: var(--panel-2); border: 1px solid var(--border); white-space: pre-wrap; display: none;
+    }
+    .result-box.show { display: block; }
+    .result-box.ok { border-color: rgba(60,198,147,.6); color: #7ce4bb; }
+    .result-box.err { border-color: rgba(255,77,90,.6); color: #ff98a0; }
+
+    .progress-wrap {
+      margin-top: 14px; background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 14px; display: none;
+    }
+    .progress-wrap.show { display: block; }
+    .progress-bar-bg { height: 11px; background: #10161f; border-radius: 999px; overflow: hidden; margin: 8px 0; }
+    .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--blue), var(--brand)); width: 0%; transition: width .25s; }
+    .job-log {
+      max-height: 150px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 11.5px;
+      color: var(--muted); margin-top: 8px; background: var(--bg); padding: 8px; border-radius: 6px;
+    }
+
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .split-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+    .timeline { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tl-pill { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+
+    /* Toast */
+    #toast {
+      position: fixed; top: 18px; right: 22px; z-index: 99; padding: 10px 16px; border-radius: 8px;
+      font-size: 13px; font-weight: 600; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+    }
+    #toast.ok { display: block; background: #163d2f; border: 1px solid var(--ok); color: #9cf2ce; }
+    #toast.err { display: block; background: #441820; border: 1px solid var(--crit); color: #ff9ea5; }
+  </style>
+</head>
+<body>
+  <div id="toast"></div>
+
+  <!-- LEFT SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">K10</div>
+      <div class="brand-text">
+        <strong>SuperScalar K10</strong>
+        <span id="sb-version">k10ctl</span>
+      </div>
+    </div>
+
+    <div class="miner-picker">
+      <label>Target Miner</label>
+      <select id="miner-select" onchange="onSelectMiner(this.value)"></select>
+      <div class="miner-picker-row">
+        <input id="add-ip" type="text" placeholder="Add IP…" style="padding:5px 8px;font-size:12px;" />
+        <button class="btn-sm btn-blue" onclick="addMiner()">Add</button>
+        <button class="btn-sm" onclick="triggerScan()" title="Scan subnet">Scan</button>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-page="page-dashboard" onclick="openPage('page-dashboard')">
+        <span class="ico">◉</span> Dashboard
+      </button>
+      <button class="nav-item" data-page="page-settings" onclick="openPage('page-settings')">
+        <span class="ico">⚙</span> Settings <span class="muted" style="font-size:11px;margin-left:auto;">Pools</span>
+      </button>
+      <button class="nav-item" data-page="page-ip" onclick="openPage('page-ip')">
+        <span class="ico">⇄</span> IP Setting
+      </button>
+
+      <div class="nav-group-label">System</div>
+      <button class="nav-item" data-page="page-firmware" onclick="openPage('page-firmware')">
+        <span class="ico">⬆</span> Control Board FW
+      </button>
+      <button class="nav-item" data-page="page-images" onclick="openPage('page-images')">
+        <span class="ico">▣</span> Hashboard Images
+      </button>
+
+      <div class="nav-group-label">Diagnostics</div>
+      <button class="nav-item" data-page="page-log" onclick="openPage('page-log')">
+        <span class="ico">☰</span> Miner Log &amp; Backups
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <a href="/metrics" target="_blank">/metrics</a>
+      <a href="/api/health" target="_blank">/api/health</a>
+    </div>
+  </aside>
+
+  <!-- MAIN COLUMN -->
+  <div class="main-col">
+    <!-- TOP HEADER -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="miner-title" id="hdr-title">SuperScalar K10-G1</span>
+        <span class="algo-pill"><span class="k">Algorithm</span> <span class="v" id="hdr-algo">—</span></span>
+        <span id="hdr-state" class="badge st-offline">OFFLINE</span>
+      </div>
+      <div class="topbar-right">
+        <div id="led-toggle" class="switch-box" onclick="toggleLed()" title="Toggle chassis locate LED (ledCrtl / ledClose)">
+          <span>Locate Miner</span>
+          <span class="switch-pill"></span>
+        </div>
+        <span class="muted mono" style="font-size:12px;" id="hdr-refresh">—</span>
+        <button class="btn-sm" onclick="refreshAll()">Refresh</button>
+      </div>
+    </header>
+
+    <!-- SCROLLABLE CONTENT -->
+    <main class="content-scroll">
+      <div id="alerts-area"></div>
+
+      <!-- ==================== PAGE 1: DASHBOARD ==================== -->
+      <section id="page-dashboard" class="page active">
+        <div class="status-4">
+          <div class="stat-card">
+            <div>
+              <h4>Real Time Hashrate</h4>
+              <div class="big" id="sc-hash">0.00</div>
+              <div class="muted" style="font-size:11.5px;" id="sc-hash-sub">Freq: 0 MHz</div>
+            </div>
+            <div class="stat-ring" id="ring-rate">OK</div>
+          </div>
+          <div class="stat-card">
+            <div>
+              <h4>Network / State</h4>
+              <div class="big" id="sc-state">—</div>
+              <div class="muted mono" style="font-size:11.5px;" id="sc-ip">—</div>
+            </div>
+            <div class="stat-ring" id="ring-net">OK</div>
+          </div>
+          <div class="stat-card">
+            <div>
+              <h4>Fan Speed</h4>
+              <div class="big" id="sc-fans">0 / 0</div>
+              <div class="muted" style="font-size:11.5px;">RPM (Fan 1 / Fan 2)</div>
+            </div>
+            <div class="stat-ring" id="ring-fan">OK</div>
+          </div>
+          <div class="stat-card">
+            <div>
+              <h4>Miner Temperature</h4>
+              <div class="big" id="sc-temp">0.0°C</div>
+              <div class="muted" style="font-size:11.5px;" id="sc-temp-sub">Power: 0.0 V · 0.0 A</div>
+            </div>
+            <div class="stat-ring" id="ring-temp">OK</div>
+          </div>
+        </div>
+
+        <!-- Telemetry Charts -->
+        <div class="card">
+          <div class="card-title">
+            <span>Telemetry Charts</span>
+            <span class="row">
+              <span class="muted" style="font-size:12px;" id="chart-meta"></span>
+              <select id="range-select" style="width:auto;padding:4px 8px;font-size:12px;" onchange="refreshSelected()">
+                <option value="15m">15 min</option>
+                <option value="1h">1 hour</option>
+                <option value="6h">6 hours</option>
+                <option value="24h" selected>24 hours</option>
+                <option value="7d">7 days</option>
+                <option value="30d">30 days</option>
+              </select>
+            </span>
+          </div>
+          <div class="charts-grid" id="charts-grid"></div>
+        </div>
+
+        <!-- Telemetry Warnings -->
+        <div class="card" id="warnings-card">
+          <div class="card-title"><span>Telemetry Flags &amp; Warnings</span></div>
+          <div id="dash-warnings" class="muted">None</div>
+        </div>
+
+        <!-- Live Pools Table (Antminer style) -->
+        <div class="card">
+          <div class="card-title">
+            <span>Configured Pools (<span class="mono" id="dash-pool-algo">—</span>)</span>
+            <button class="btn-sm btn-blue" onclick="openPage('page-settings')">Edit Pools</button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="width:65px;">Pool</th>
+                <th>Mining Address</th>
+                <th>Miner Name</th>
+                <th>Password</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="dash-pools-tbody">
+              <tr><td colspan="5" class="muted">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Hashboards & 12-Chip Grid -->
+        <div class="card">
+          <div class="card-title">
+            <span>Hash Boards &amp; 12-Chip Status</span>
+            <span class="muted mono" style="font-size:12px;" id="dash-fpga-summary"></span>
+          </div>
+          <div class="boards-grid" id="boards-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 2: SETTINGS (Antminer miner.html style) ==================== -->
+      <section id="page-settings" class="page">
+        <!-- POOLS SECTION -->
+        <div class="card">
+          <div class="card-title">
+            <span>Pools</span>
+            <span class="row">
+              <span class="muted" style="font-size:12px;" id="pool-meta">—</span>
+              <button class="btn-sm" onclick="loadMinerPool()">Reload from Miner</button>
+            </span>
+          </div>
+
+          <div class="row" style="margin-bottom:14px; gap:14px;">
+            <div style="width:180px;">
+              <label class="muted" style="font-size:11.5px;display:block;margin-bottom:4px;">Algorithm</label>
+              <select id="pool-algo"></select>
+            </div>
+            <div style="width:200px;">
+              <label class="muted" style="font-size:11.5px;display:block;margin-bottom:4px;">Pool Parameter Profile</label>
+              <select id="pool-param"></select>
+            </div>
+            <div style="width:240px;">
+              <label class="muted" style="font-size:11.5px;display:block;margin-bottom:4px;">Write Method</label>
+              <select id="pool-method">
+                <option value="api">TCP API (setPool — immediate)</option>
+                <option value="ftp">FTP (write global.csv directly)</option>
+              </select>
+            </div>
+          </div>
+
+          <table class="form-table">
+            <thead>
+              <tr>
+                <th style="width:80px;"></th>
+                <th>Mining Address</th>
+                <th>
+                  Miner Name
+                  <span class="tip-q" title='Sub-account / wallet address and worker name, e.g. "WALLET.001"'>?</span>
+                </th>
+                <th style="width:180px;">Password (optional)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="pool-label">Pool 1</td>
+                <td><input id="p1-url" type="text" placeholder="stratum+tcp://pool.example.com:4002" /></td>
+                <td><input id="p1-user" type="text" placeholder="WALLET.001" /></td>
+                <td><input id="p1-pass" type="text" value="x" placeholder="x" /></td>
+              </tr>
+              <tr>
+                <td class="pool-label">Pool 2</td>
+                <td><input id="p2-url" type="text" placeholder="Optional failover pool URL" /></td>
+                <td><input id="p2-user" type="text" placeholder="Optional WALLET.001" /></td>
+                <td><input id="p2-pass" type="text" value="x" placeholder="x" /></td>
+              </tr>
+              <tr>
+                <td class="pool-label">Pool 3</td>
+                <td><input id="p3-url" type="text" placeholder="Optional failover pool URL" /></td>
+                <td><input id="p3-user" type="text" placeholder="Optional WALLET.001" /></td>
+                <td><input id="p3-pass" type="text" value="x" placeholder="x" /></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="row" style="margin-top:14px; padding-left:88px;">
+            <button class="btn-blue" style="min-width:160px;" onclick="submitPool(false)">Save Pools</button>
+            <button onclick="submitPool(true)">Dry-Run Preview</button>
+            <span class="muted" style="font-size:12px;">Automatically backs up global.csv before writing.</span>
+          </div>
+          <div id="pool-result" class="result-box mono"></div>
+        </div>
+
+        <!-- SETUP SECTION (mirrors Bitmain miner.html Setup + Advanced Setting) -->
+        <div class="card">
+          <div class="card-title">
+            <span>Setup &amp; Advanced Tuning</span>
+            <span class="row">
+              <span class="muted" style="font-size:12px;" id="tuning-meta">—</span>
+              <button class="btn-sm" onclick="loadMinerConfig()">Reload from Miner</button>
+            </span>
+          </div>
+
+          <div class="setup-row">
+            <label class="check-inline">
+              <input type="checkbox" id="cfg-fan-manual" onchange="onFanManualToggle()" />
+              <span>Manual Fan Speed (RPM)</span>
+            </label>
+            <input id="cfg-fan" type="number" min="0" max="10000" placeholder="3000" disabled />
+            <span class="muted" style="font-size:12px;">Unchecked = Auto Fan Curve (<code>setAutoFanSpeed</code>). Checked = fixed RPM (0–10000).</span>
+          </div>
+
+          <div class="setup-row">
+            <span>Frequency Mode</span>
+            <select id="cfg-freq-mode">
+              <option value="auto">Adaptive (Auto-Adj)</option>
+              <option value="fixed">Fixed Frequency</option>
+            </select>
+            <span class="muted" style="font-size:12px;" id="cfg-freq-cap">Capped by live freq_uplimit.csv</span>
+          </div>
+
+          <div class="setup-row">
+            <span>Frequency (MHz)</span>
+            <input id="cfg-freq" type="number" min="50" max="1000" placeholder="Leave blank to keep current" oninput="checkFreqCaution()" />
+            <span id="cfg-freq-caution" class="caution-txt"></span>
+          </div>
+
+          <div class="setup-row">
+            <span>Core Voltage (V)</span>
+            <input id="cfg-volt" type="number" step="0.01" min="0.75" max="1.20" placeholder="0.80" />
+            <span class="muted" style="font-size:12px;">Safe range: 0.75 – 1.20 V (default 0.80 V).</span>
+          </div>
+
+          <div class="setup-row">
+            <span>Board / PSU Temp Limits (°C)</span>
+            <div class="row" style="flex-wrap:nowrap;">
+              <input id="cfg-btemp" type="number" min="20" max="110" placeholder="Board 60" />
+              <input id="cfg-ptemp" type="number" min="20" max="100" placeholder="PSU 90" />
+            </div>
+            <span class="muted" style="font-size:12px;">Board (20–110 °C) / PSU (20–100 °C).</span>
+          </div>
+
+          <div class="setup-row">
+            <span>Current Limit (A) / Target Temp (°C)</span>
+            <div class="row" style="flex-wrap:nowrap;">
+              <input id="cfg-curr" type="number" min="0" max="180" placeholder="180 A" />
+              <input id="cfg-ttemp" type="number" min="0" max="90" placeholder="35 °C" />
+            </div>
+            <span class="muted" style="font-size:12px;">Current (0–180 A) / Target adjust temp (0–90 °C).</span>
+          </div>
+
+          <div class="row" style="margin-top:12px; gap:16px;">
+            <label class="check-inline muted"><input type="checkbox" id="cfg-save-mids" /> Persist mid-band freqs (saveMidsFreq)</label>
+            <label class="check-inline caution-txt"><input type="checkbox" id="cfg-override" /> Override freq_uplimit.csv cap (--i-know-what-im-doing)</label>
+          </div>
+
+          <div class="row" style="margin-top:14px;">
+            <button class="btn-blue" style="min-width:160px;" onclick="submitConfig(false)">Save Setup</button>
+            <button onclick="submitConfig(true)">Dry-Run Preview</button>
+          </div>
+          <div id="tuning-result" class="result-box mono"></div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 3: IP SETTING (Antminer ip.html style) ==================== -->
+      <section id="page-ip" class="page">
+        <div class="card">
+          <div class="card-title"><span>Network &amp; Identity</span></div>
+          <div class="setup-row">
+            <span>Current IP Address</span>
+            <strong class="mono" id="ip-current">—</strong>
+            <span class="muted" style="font-size:12px;">Concave physical button on board resets IP to DHCP.</span>
+          </div>
+          <div class="setup-row">
+            <span>Miner Remark</span>
+            <input id="ip-remark" type="text" placeholder="e.g. K10-G1-bench" />
+            <button class="btn-sm btn-blue" style="width:fit-content;" onclick="saveRemark()">Save Remark</button>
+          </div>
+          <div class="setup-row">
+            <span>New Static IP</span>
+            <input id="net-ip" type="text" placeholder="192.168.1.50" />
+            <span class="muted" style="font-size:12px;">Applied via <code>setNetwork|ip/gw/mask[/dns]</code></span>
+          </div>
+          <div class="setup-row">
+            <span>Subnet Mask</span>
+            <input id="net-mask" type="text" value="255.255.255.0" />
+            <span></span>
+          </div>
+          <div class="setup-row">
+            <span>Gateway</span>
+            <input id="net-gw" type="text" placeholder="192.168.1.1" />
+            <span></span>
+          </div>
+          <div class="setup-row">
+            <span>DNS Server (optional)</span>
+            <input id="net-dns" type="text" placeholder="1.1.1.1" />
+            <span></span>
+          </div>
+          <div class="row" style="margin-top:14px;">
+            <button onclick="submitNetwork(true)">Dry-Run Preview</button>
+            <button class="btn-warn" onclick="submitNetwork(false)">Apply Static IP</button>
+          </div>
+          <div id="net-result" class="result-box mono"></div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 4: CONTROL BOARD FIRMWARE (update.html style) ==================== -->
+      <section id="page-firmware" class="page">
+        <div class="banner">
+          <strong>Control Board Firmware (<code>/app/firmware/&lt;ver&gt;/</code>)</strong> — updates the Raspberry Pi <code>manager</code> / <code>miner</code> software. Uses pure FTP staging, verifies binary sizes before switching <code>/app/firmware/current</code>, and supports one-click rollback.
+        </div>
+        <div class="split-2">
+          <div class="card">
+            <div class="card-title">
+              <span>Installed on Machine · Active: <span id="fw-current" class="mono" style="color:var(--brand);">—</span></span>
+              <button class="btn-sm" onclick="loadMinerFirmware()">Refresh</button>
+            </div>
+            <table>
+              <thead><tr><th>Version</th><th>Modified</th><th>Action</th></tr></thead>
+              <tbody id="fw-installed-tbody"><tr><td colspan="3" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>Upload Firmware Folder</span></div>
+            <div style="margin-bottom:10px;">
+              <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Select Firmware Folder on Computer</label>
+              <div class="row" style="flex-wrap:nowrap;">
+                <select id="fw-local-select" style="flex:1;" onchange="onSelectLocalFw()"></select>
+                <button class="btn-sm" onclick="loadLocalAssets()">Rescan</button>
+                <button class="btn-sm btn-blue" onclick="browseLocal('folder')">Browse…</button>
+              </div>
+            </div>
+            <div style="margin-bottom:12px;">
+              <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Folder Path (contains <code>manager</code> &amp; <code>miner</code>)</label>
+              <input id="fw-path-input" type="text" placeholder="/path/to/s226d_v2" />
+            </div>
+            <div class="row" style="margin-bottom:14px; gap:16px;">
+              <label class="check-inline"><input type="checkbox" id="fw-keep-settings" checked /> Keep the Same Settings (preserve global.csv &amp; calibration)</label>
+              <label class="check-inline"><input type="checkbox" id="fw-reboot" checked /> Reboot Pi to activate</label>
+            </div>
+            <div class="row">
+              <button class="btn-blue" style="min-width:160px;" onclick="submitFirmwareUpload(false)">Upload Firmware</button>
+              <button onclick="submitFirmwareUpload(true)">Dry-Run Preview</button>
+            </div>
+            <div id="fw-result" class="result-box mono"></div>
+            <div id="fw-progress" class="progress-wrap">
+              <div class="row" style="justify-content:space-between;">
+                <strong id="fw-prog-title">Uploading firmware…</strong>
+                <span id="fw-prog-pct" class="mono">0%</span>
+              </div>
+              <div class="progress-bar-bg"><div id="fw-prog-fill" class="progress-bar-fill"></div></div>
+              <div id="fw-prog-msg" class="muted" style="font-size:12px;"></div>
+              <div id="fw-prog-log" class="job-log"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 5: HASHBOARD IMAGES (/app/image/*.img) ==================== -->
+      <section id="page-images" class="page">
+        <div class="banner warn">
+          <strong>Hashboard Algorithm Images (<code>/app/image/*.img</code>)</strong> — FPGA algorithm bitstreams (~50–65 MB, chip-ID bound) burned to hashboard SD cards via <code>programImgFile</code>. This is separate from Control Board Firmware. Burning takes <strong>40–60 minutes</strong> (<code>programming</code> state) — do not power off or send config commands while burning.
+        </div>
+        <div class="split-2">
+          <div class="card">
+            <div class="card-title">
+              <span>Images Already on Machine (<code>/app/image/</code>)</span>
+              <button class="btn-sm" onclick="loadMinerImages()">Refresh</button>
+            </div>
+            <table>
+              <thead><tr><th>Image File</th><th>Size</th><th>Action</th></tr></thead>
+              <tbody id="img-remote-tbody"><tr><td colspan="3" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>Upload &amp; Burn Hashboard Image (<code>.img</code>)</span></div>
+            <div style="margin-bottom:10px;">
+              <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Select Local `.img` Bitstream</label>
+              <div class="row" style="flex-wrap:nowrap;">
+                <select id="img-local-select" style="flex:1;" onchange="onSelectLocalImg()"></select>
+                <button class="btn-sm" onclick="loadLocalAssets()">Rescan</button>
+                <button class="btn-sm btn-blue" onclick="browseLocal('image')">Browse .img…</button>
+              </div>
+            </div>
+            <div style="margin-bottom:14px;">
+              <label class="muted" style="font-size:12px;display:block;margin-bottom:4px;">Selected `.img` File Path</label>
+              <input id="img-path-input" type="text" placeholder="/path/to/0b391102.img" />
+            </div>
+            <div class="row">
+              <button class="btn-warn" style="min-width:190px;" onclick="submitImageBurn(false, null)">Upload &amp; Burn to Hashboards</button>
+              <button onclick="submitImageBurn(true, null)">Dry-Run Preview</button>
+            </div>
+            <div id="img-result" class="result-box mono"></div>
+            <div id="img-progress" class="progress-wrap">
+              <div class="row" style="justify-content:space-between;">
+                <strong id="img-prog-title">Hashboard burn progress…</strong>
+                <span id="img-prog-pct" class="mono">0%</span>
+              </div>
+              <div class="progress-bar-bg"><div id="img-prog-fill" class="progress-bar-fill"></div></div>
+              <div id="img-prog-msg" class="muted" style="font-size:12px;"></div>
+              <div id="img-prog-log" class="job-log"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 6: MINER LOG & BACKUPS ==================== -->
+      <section id="page-log" class="page">
+        <div class="card">
+          <div class="card-title"><span>State Transitions Timeline</span></div>
+          <div class="timeline" id="state-timeline"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">
+            <span>Config Backups (<code>~/.k10ctl/backups/</code>)</span>
+            <button class="btn-sm btn-blue" onclick="createManualBackup()">Snapshot Now</button>
+          </div>
+          <table>
+            <thead><tr><th>Timestamp</th><th>Firmware</th><th>Files</th><th>Note</th></tr></thead>
+            <tbody id="backups-tbody"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>Event &amp; Alert Log</span></div>
+          <table>
+            <thead><tr><th>Time</th><th>Miner</th><th>Severity</th><th>Category</th><th>Message</th></tr></thead>
+            <tbody id="events-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM FOOTER (Antminer style) -->
+    <footer class="footerbar">
+      <div class="footer-meta">
+        <span>Firmware <strong id="ft-fw">—</strong></span>
+        <span>Manager <strong id="ft-mgr">—</strong></span>
+        <span>IP <strong id="ft-ip">—</strong></span>
+        <span>Remark <strong id="ft-remark">—</strong></span>
+        <span>Uptime <strong id="ft-uptime">—</strong></span>
+      </div>
+      <div class="footer-actions">
+        <button class="btn-sm btn-green" onclick="sendControl('start')">Start Mining</button>
+        <button class="btn-sm btn-red" onclick="sendControl('stop')">Stop Mining</button>
+        <button class="btn-sm btn-blue" onclick="sendControl('reboot')">Restart Miner (Reboot)</button>
+      </div>
+    </footer>
+  </div>
+
+<script>
+let selectedIp = null;
+let loadedForIp = null;
+let ledOnState = false;
+let activeFwJobId = null;
+let activeImgJobId = null;
+let activeAlgoLimits = {};
+let currentLiveAlgo = "";
+
+function toast(msg, isErr) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = isErr ? "err" : "ok";
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.className = ""; }, 4000);
+}
+function fmtTime(epoch) {
+  if (!epoch) return "—";
+  return new Date(epoch * 1000).toLocaleString();
+}
+function fmtUptime(sec) {
+  if (sec == null) return "—";
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return (d ? `${d}d ` : "") + `${h}h ${m}m ${s}s`;
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function showResult(elId, text, isErr) {
+  const el = document.getElementById(elId);
+  el.textContent = text;
+  el.className = "result-box mono show " + (isErr ? "err" : "ok");
+}
+
+function openPage(pageId) {
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === pageId));
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.page === pageId));
+  if (pageId === "page-log") loadMinerBackups();
+}
+
+function updateLedUi(on) {
+  ledOnState = !!on;
+  document.getElementById("led-toggle").classList.toggle("on", ledOnState);
+}
+
+async function toggleLed() {
+  if (!selectedIp) return;
+  const action = ledOnState ? "led-off" : "flash-led";
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/control`, {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({action})
+  });
+  const data = await res.json();
+  if (!res.ok) { toast("LED toggle failed: " + (data.error || res.statusText), true); return; }
+  updateLedUi(data.led_on);
+  toast(data.led_on ? "Locate Miner LED: ON" : "Locate Miner LED: OFF", false);
+}
+
+function onFanManualToggle() {
+  document.getElementById("cfg-fan").disabled = !document.getElementById("cfg-fan-manual").checked;
+}
+
+function checkFreqCaution() {
+  const val = Number(document.getElementById("cfg-freq").value);
+  const lim = activeAlgoLimits[(currentLiveAlgo || "").toLowerCase()];
+  const el = document.getElementById("cfg-freq-caution");
+  if (val && lim && lim.max_freq && val > lim.max_freq) {
+    el.textContent = `Caution: ${val} MHz exceeds freq_uplimit.csv cap (${lim.max_freq} MHz for ${currentLiveAlgo}). Check override to allow.`;
+  } else {
+    el.textContent = "";
+  }
+}
+
+function renderSparkline(points, key, color, unit, fallbackKey) {
+  const vals = points.map(p => p[key] ?? (fallbackKey ? p[fallbackKey] : null)).filter(v => v !== null && v !== undefined && !isNaN(v));
+  const latest = vals.length ? vals[vals.length - 1] : null;
+  if (vals.length < 2) {
+    return `<div class="chart-title"><span>${unit}</span><span class="mono">${latest !== null ? latest.toFixed(2) : "—"}</span></div>
+            <div class="muted" style="height:105px;display:flex;align-items:center;justify-content:center;font-size:12px;">Collecting samples…</div>`;
+  }
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const span = (max - min) || 1;
+  const w = 320, h = 95, pad = 8;
+  const coords = vals.map((v, i) => {
+    const x = pad + (i / (vals.length - 1)) * (w - 2 * pad);
+    const y = h - pad - ((v - min) / span) * (h - 2 * pad);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  return `
+    <div class="chart-title">
+      <span>${unit} (min ${min.toFixed(1)} / max ${max.toFixed(1)})</span>
+      <span class="mono" style="color:${color}">${latest.toFixed(2)}</span>
+    </div>
+    <svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+      <polyline fill="none" stroke="${color}" stroke-width="2" points="${coords}" />
+    </svg>`;
+}
+
+function onSelectMiner(ip) {
+  selectedIp = ip;
+  loadedForIp = null;
+  refreshAll();
+}
+
+async function refreshAll() {
+  try {
+    const [ov, ev] = await Promise.all([
+      fetch("/api/miners").then(r => r.json()),
+      fetch("/api/events?limit=60").then(r => r.json()),
+    ]);
+    document.getElementById("sb-version").textContent = `k10ctl v${ov.version} · polls ${ov.poll_cycles}`;
+    document.getElementById("hdr-refresh").textContent = new Date().toLocaleTimeString();
+
+    const sel = document.getElementById("miner-select");
+    if (ov.miners.length) {
+      if (!selectedIp || !ov.miners.some(m => m.ip === selectedIp)) selectedIp = ov.miners[0].ip;
+      sel.innerHTML = ov.miners.map(m => {
+        const st = m.status?.manager?.state || "offline";
+        return `<option value="${esc(m.ip)}" ${m.ip === selectedIp ? "selected" : ""}>${esc(m.ip)} (${st})</option>`;
+      }).join("");
+    } else {
+      sel.innerHTML = `<option value="">No miners — Add or Scan</option>`;
+    }
+
+    // Active alerts banner
+    const allAlerts = [];
+    for (const m of ov.miners) {
+      if (m.ip === selectedIp) for (const a of (m.alerts || [])) allAlerts.push(a);
+    }
+    document.getElementById("alerts-area").innerHTML = allAlerts.map(a =>
+      `<div class="banner ${a.severity === 'critical' ? 'crit' : 'warn'}"><strong>[${esc(a.category.toUpperCase())}]</strong> ${esc(a.message)}</div>`
+    ).join("");
+
+    // Events log
+    document.getElementById("events-tbody").innerHTML = (ev.events || []).map(e =>
+      `<tr><td class="mono">${fmtTime(e.ts)}</td><td class="mono">${esc(e.ip)}</td><td>${esc(e.severity)}</td><td>${esc(e.category)}</td><td>${esc(e.message)}</td></tr>`
+    ).join("") || `<tr><td colspan="5" class="muted">No events recorded yet.</td></tr>`;
+
+    if (selectedIp) {
+      const entry = ov.miners.find(m => m.ip === selectedIp);
+      if (entry) updateLedUi(entry.led_on);
+      await refreshSelected(entry?.status);
+      if (loadedForIp !== selectedIp) {
+        loadedForIp = selectedIp;
+        loadMinerPool();
+        loadMinerConfig();
+        loadMinerFirmware();
+        loadMinerImages();
+        loadLocalAssets();
+        loadMinerBackups();
+        restoreActiveJobs();
+      }
+    }
+  } catch (err) {
+    toast("Dashboard API error: " + err, true);
+  }
+}
+
+async function refreshSelected(cachedStatus) {
+  if (!selectedIp) return;
+  const rng = document.getElementById("range-select").value;
+  const [status, hist, states] = await Promise.all([
+    cachedStatus ? Promise.resolve(cachedStatus) : fetch(`/api/miners/${encodeURIComponent(selectedIp)}/status`).then(r => r.json()),
+    fetch(`/api/miners/${encodeURIComponent(selectedIp)}/history?range=${rng}`).then(r => r.json()),
+    fetch(`/api/miners/${encodeURIComponent(selectedIp)}/states?range=${rng}`).then(r => r.json()),
+  ]);
+
+  const mgr = status && status.reachable && status.manager ? status.manager : null;
+  const state = mgr ? mgr.state : "offline";
+  currentLiveAlgo = mgr ? (mgr.algo || "") : "";
+
+  // Header & Footer
+  document.getElementById("hdr-algo").textContent = currentLiveAlgo || "—";
+  const stBadge = document.getElementById("hdr-state");
+  stBadge.textContent = state.toUpperCase();
+  stBadge.className = `badge st-${state}`;
+
+  document.getElementById("ft-fw").textContent = mgr ? mgr.version : "—";
+  document.getElementById("ft-mgr").textContent = mgr ? (mgr.manager_ver || "—") : "—";
+  document.getElementById("ft-ip").textContent = selectedIp;
+  document.getElementById("ft-remark").textContent = mgr ? (mgr.remark || "—") : "—";
+  document.getElementById("ft-uptime").textContent = mgr ? fmtUptime(mgr.system_uptime) : "—";
+  document.getElementById("ip-current").textContent = selectedIp;
+  if (mgr && !document.getElementById("ip-remark").value) {
+    document.getElementById("ip-remark").value = (mgr.remark || "").replace(/;+$/, "");
+  }
+
+  // 4 Status Indicator Cards
+  document.getElementById("sc-hash").textContent = mgr && mgr.hashrate_miner != null ? mgr.hashrate_miner.toFixed(2) : "0.00";
+  document.getElementById("sc-hash-sub").textContent = mgr ? `Freq: ${mgr.frequencies ?? 0} MHz · FPGAs: ${mgr.fpga_num}` : "Offline";
+  document.getElementById("sc-state").textContent = state.toUpperCase();
+  document.getElementById("sc-ip").textContent = selectedIp;
+  document.getElementById("sc-fans").textContent = mgr && mgr.fans?.length ? mgr.fans.join(" / ") : "0 / 0";
+  document.getElementById("sc-temp").textContent = mgr && mgr.board_avg_temp != null ? `${mgr.board_avg_temp.toFixed(1)}°C` : "0.0°C";
+  document.getElementById("sc-temp-sub").textContent = mgr ? `${mgr.avg_voltage ?? 0} V · ${mgr.total_current ?? 0} A · ${mgr.estimated_power_watts ?? 0} W` : "—";
+
+  const setRing = (id, ok, warn) => {
+    const el = document.getElementById(id);
+    el.className = "stat-ring" + (ok ? "" : (warn ? " warn" : " abn"));
+    el.textContent = ok ? "OK" : (warn ? "WAIT" : "ABN");
+  };
+  setRing("ring-rate", mgr && state === "mining", state === "loading" || state === "stopping");
+  setRing("ring-net", !!mgr, false);
+  const fansOk = mgr && mgr.fans?.length >= 2 && mgr.fans[0] > 500 && mgr.fans[1] > 500;
+  setRing("ring-fan", fansOk, false);
+  const tempOk = mgr && (mgr.max_board_temp ?? 0) < 60 && (mgr.max_psu_temp ?? 0) < 90;
+  setRing("ring-temp", tempOk, false);
+
+  // Warnings
+  document.getElementById("dash-warnings").textContent =
+    mgr && mgr.error ? mgr.error : (mgr ? "No hardware warnings." : `Miner unreachable: ${status?.error || "offline"}`);
+
+  // Charts
+  const pts = hist.points || [];
+  document.getElementById("chart-meta").textContent = `${pts.length} buckets (${hist.bucket_seconds}s rollup)`;
+  document.getElementById("charts-grid").innerHTML = [
+    renderSparkline(pts, "hashrate", "#3cc693", "Hashrate", null),
+    renderSparkline(pts, "max_board_temp", "#ff4d5a", "Max Board Temp (°C)", "board_avg_temp"),
+    renderSparkline(pts, "fan1", "#4682ff", "Fan 1 RPM", null),
+    renderSparkline(pts, "avg_voltage", "#a87ffb", "Avg Voltage (V)", null),
+  ].map(html => `<div class="chart-box">${html}</div>`).join("");
+
+  // Boards
+  document.getElementById("dash-fpga-summary").textContent = mgr
+    ? `Active FPGAs: ${mgr.fpga_num} · Closed: ${mgr.fpga_close_num} · Hash Err: ${mgr.hash_error}` : "";
+  const boards = mgr?.boards || [];
+  const minerPorts = status?.miners || [];
+  document.getElementById("boards-grid").innerHTML = boards.map((b, i) => {
+    const mp = minerPorts[i] || null;
+    const portInfo = mp && mp.reachable
+      ? `Port ${mp.port}: avg ${mp.hashrate_avg ?? "—"} · acc ${mp.accepted ?? 0} / rej ${mp.rejected ?? 0}`
+      : `Port ${mp ? mp.port : 5512 + i}: no miner process`;
+    const chips = (b.chip_temps || []).map((t, ci) => {
+      const f = (b.chip_freqs && b.chip_freqs[ci] != null) ? `${b.chip_freqs[ci]}M` : "";
+      return `<div class="chip"><div class="muted">C${i*4 + ci + 1}</div><div>${t.toFixed(1)}°C</div><div class="muted">${f}</div></div>`;
+    }).join("");
+    return `
+      <div class="board-box">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+          <strong>Hash Board ${i + 1}</strong>
+          <span class="mono muted">${b.temp1 ?? "—"}° / ${b.temp2 ?? "—"}°C</span>
+        </div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px;">${esc(portInfo)}</div>
+        <div class="mono" style="font-size:11.5px;">V: ${(b.voltages||[]).join(", ") || "—"}</div>
+        <div class="mono" style="font-size:11.5px;">I: ${(b.currents||[]).join(", ") || "—"} A</div>
+        <div class="mono" style="font-size:11.5px;">PSU T: ${(b.power_temps||[]).join(", ") || "—"} °C</div>
+        <div class="chips">${chips || '<span class="muted">No chip temps</span>'}</div>
+      </div>`;
+  }).join("");
+
+  // State timeline
+  const trs = states.transitions || [];
+  document.getElementById("state-timeline").innerHTML = trs.map(t =>
+    `<div class="tl-pill"><span class="mono muted">${fmtTime(t.ts)}</span> · ${esc(t.from_state)} → <span class="badge st-${esc(t.to_state)}">${esc(t.to_state)}</span></div>`
+  ).join("") || `<span class="muted">No state transitions in selected range.</span>`;
+}
+
+// ---- Pools ----
+
+async function loadMinerPool() {
+  if (!selectedIp) return;
+  document.getElementById("pool-meta").textContent = "Reading global.csv…";
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/pool`);
+  const data = await res.json();
+  if (!res.ok) {
+    document.getElementById("pool-meta").textContent = "Error: " + (data.error || res.statusText);
+    return;
+  }
+  document.getElementById("pool-meta").textContent = `${data.firmware_dir}/global.csv`;
+  document.getElementById("dash-pool-algo").textContent = data.algo || "—";
+
+  const algoSel = document.getElementById("pool-algo");
+  const algos = data.available_algos || [data.algo || "alep"];
+  algoSel.innerHTML = algos.map(a => `<option value="${esc(a)}" ${a === data.algo ? "selected" : ""}>${esc(a)}</option>`).join("");
+
+  const paramSel = document.getElementById("pool-param");
+  const params = Object.keys(data.pool_params || {default: ""});
+  paramSel.innerHTML = params.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+
+  const pools = data.pools || [];
+  for (let i = 0; i < 3; i++) {
+    const p = pools[i] || {};
+    document.getElementById(`p${i+1}-url`).value = p.url || "";
+    document.getElementById(`p${i+1}-user`).value = p.user || "";
+    document.getElementById(`p${i+1}-pass`).value = p.password || "x";
+  }
+
+  // Also populate Dashboard Pools table
+  document.getElementById("dash-pools-tbody").innerHTML = pools.map((p, idx) => `
+    <tr>
+      <td>Pool ${idx + 1}</td>
+      <td class="mono">${esc(p.url)}</td>
+      <td class="mono">${esc(p.user)}</td>
+      <td class="mono muted">${esc(p.password || "x")}</td>
+      <td>${idx === (data.pool_idx || 0) ? '<span class="badge st-mining">PRIMARY</span>' : '<span class="muted">Standby</span>'}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="5" class="muted">No pools configured.</td></tr>`;
+}
+
+async function submitPool(dryRun) {
+  if (!selectedIp) return;
+  const payload = {
+    algo: document.getElementById("pool-algo").value,
+    param: document.getElementById("pool-param").value,
+    via_ftp: document.getElementById("pool-method").value === "ftp",
+    dry_run: dryRun,
+    pools: [1, 2, 3].map(i => ({
+      url: document.getElementById(`p${i}-url`).value.trim(),
+      user: document.getElementById(`p${i}-user`).value.trim(),
+      password: document.getElementById(`p${i}-pass`).value.trim() || "x",
+    })),
+  };
+  if (!dryRun && !confirm(`Save pool configuration (algo=${payload.algo}, Pool 1=${payload.pools[0].url}) to ${selectedIp}?`)) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/pool`, {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  showResult("pool-result", JSON.stringify(data, null, 2), !res.ok);
+  if (res.ok && !dryRun) { toast("Pools saved successfully!", false); loadMinerPool(); }
+  else if (!res.ok) toast("Pool save failed: " + (data.error || ""), true);
+}
+
+// ---- Tuning / Setup ----
+
+async function loadMinerConfig() {
+  if (!selectedIp) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/config`);
+  const data = await res.json();
+  if (!res.ok) {
+    document.getElementById("tuning-meta").textContent = "Error: " + (data.error || res.statusText);
+    return;
+  }
+  activeAlgoLimits = data.freq_uplimit || {};
+  const sc = data.setconfig || {};
+  document.getElementById("tuning-meta").textContent =
+    `${data.firmware_dir}/setconfig.csv · mode=${data.freq_auto_mode === 1 ? "Adaptive" : "Fixed"}`;
+  if (sc.Set_Fanspeed != null) document.getElementById("cfg-fan").value = sc.Set_Fanspeed;
+  if (sc.Set_Voltage != null) document.getElementById("cfg-volt").value = sc.Set_Voltage;
+  if (sc.SetBoardTmp != null) document.getElementById("cfg-btemp").value = sc.SetBoardTmp;
+  if (sc.Set_PwrTmp != null) document.getElementById("cfg-ptemp").value = sc.Set_PwrTmp;
+  if (sc.Set_i_limit != null) document.getElementById("cfg-curr").value = sc.Set_i_limit;
+  if (sc.Set_temper_target != null) document.getElementById("cfg-ttemp").value = sc.Set_temper_target;
+  document.getElementById("cfg-freq-mode").value = data.freq_auto_mode === 1 ? "auto" : "fixed";
+  const lim = activeAlgoLimits[(currentLiveAlgo || "").toLowerCase()];
+  if (lim) {
+    document.getElementById("cfg-freq-cap").textContent =
+      `Cap for ${currentLiveAlgo}: ${lim.max_freq} MHz (default ${lim.default_freq} MHz)`;
+  }
+}
+
+async function submitConfig(dryRun) {
+  if (!selectedIp) return;
+  const manualFan = document.getElementById("cfg-fan-manual").checked;
+  const freqVal = document.getElementById("cfg-freq").value.trim();
+  const freqMode = document.getElementById("cfg-freq-mode").value;
+  const payload = {
+    dry_run: dryRun,
+    fan_auto: !manualFan,
+    fan: manualFan ? document.getElementById("cfg-fan").value.trim() : null,
+    voltage: document.getElementById("cfg-volt").value.trim(),
+    board_temp: document.getElementById("cfg-btemp").value.trim(),
+    psu_temp: document.getElementById("cfg-ptemp").value.trim(),
+    current_limit: document.getElementById("cfg-curr").value.trim(),
+    target_temp: document.getElementById("cfg-ttemp").value.trim(),
+    save_mids: document.getElementById("cfg-save-mids").checked,
+    i_know_what_im_doing: document.getElementById("cfg-override").checked,
+  };
+  if (freqVal) {
+    if (freqMode === "auto") payload.freq_auto = Number(freqVal);
+    else payload.freq = Number(freqVal);
+  }
+  if (!dryRun && !confirm(`Apply hardware setup changes to ${selectedIp}?`)) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/config`, {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  showResult("tuning-result", JSON.stringify(data, null, 2), !res.ok);
+  if (res.ok && !dryRun) toast("Setup saved!", false);
+  else if (!res.ok) toast("Setup failed: " + (data.error || ""), true);
+}
+
+// ---- IP & Remark ----
+
+async function saveRemark() {
+  if (!selectedIp) return;
+  const remark = document.getElementById("ip-remark").value.trim();
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/remark`, {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({remark})
+  });
+  const data = await res.json();
+  if (res.ok) { toast("Remark updated!", false); refreshAll(); }
+  else toast("Remark failed: " + (data.error || ""), true);
+}
+
+async function submitNetwork(dryRun) {
+  if (!selectedIp) return;
+  const payload = {
+    ip: document.getElementById("net-ip").value.trim(),
+    netmask: document.getElementById("net-mask").value.trim(),
+    gateway: document.getElementById("net-gw").value.trim(),
+    dns: document.getElementById("net-dns").value.trim(),
+    dry_run: dryRun,
+  };
+  if (!dryRun && !confirm(`Change static IP of ${selectedIp} to ${payload.ip}? You may need to reconnect at the new IP.`)) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/network`, {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  showResult("net-result", JSON.stringify(data, null, 2), !res.ok);
+}
+
+// ---- Local Assets & Native Browse ----
+
+async function loadLocalAssets() {
+  const res = await fetch("/api/local/assets");
+  const data = await res.json();
+  const fwSel = document.getElementById("fw-local-select");
+  const fws = data.firmwares || [];
+  fwSel.innerHTML = `<option value="">-- Select detected firmware folder (${fws.length} found) --</option>` +
+    fws.map(f => `<option value="${esc(f.path)}">${esc(f.name)} (${f.file_count} files, ${f.size_mb} MiB)</option>`).join("");
+  if (fws.length && !document.getElementById("fw-path-input").value) {
+    fwSel.value = fws[0].path;
+    document.getElementById("fw-path-input").value = fws[0].path;
+  }
+
+  const imgSel = document.getElementById("img-local-select");
+  const imgs = data.images || [];
+  imgSel.innerHTML = `<option value="">-- Select detected .img bitstream (${imgs.length} found) --</option>` +
+    imgs.map(im => `<option value="${esc(im.path)}">${esc(im.label)} (${im.size_mb} MiB)</option>`).join("");
+  if (imgs.length && !document.getElementById("img-path-input").value) {
+    imgSel.value = imgs[0].path;
+    document.getElementById("img-path-input").value = imgs[0].path;
+  }
+}
+
+function onSelectLocalFw() {
+  const v = document.getElementById("fw-local-select").value;
+  if (v) document.getElementById("fw-path-input").value = v;
+}
+function onSelectLocalImg() {
+  const v = document.getElementById("img-local-select").value;
+  if (v) document.getElementById("img-path-input").value = v;
+}
+
+async function browseLocal(kind) {
+  const res = await fetch("/api/local/browse", {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({kind})
+  });
+  const data = await res.json();
+  if (!res.ok) { toast("Browse error: " + (data.error || ""), true); return; }
+  if (!data.cancelled && data.path) {
+    if (kind === "folder") document.getElementById("fw-path-input").value = data.path;
+    else document.getElementById("img-path-input").value = data.path;
+  }
+}
+
+// ---- Control Board Firmware ----
+
+async function loadMinerFirmware() {
+  if (!selectedIp) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/firmware`);
+  const data = await res.json();
+  if (!res.ok) {
+    document.getElementById("fw-installed-tbody").innerHTML = `<tr><td colspan="3" class="muted">Error: ${esc(data.error)}</td></tr>`;
+    return;
+  }
+  document.getElementById("fw-current").textContent = data.current_version;
+  document.getElementById("fw-installed-tbody").innerHTML = (data.installed || []).map(v => `
+    <tr>
+      <td class="mono">${esc(v.name)} ${v.active ? '<span class="badge st-mining">ACTIVE</span>' : ''}</td>
+      <td class="muted">${esc(v.mtime)}</td>
+      <td>${v.active ? '<span class="muted">running</span>' : `<button class="btn-sm" onclick="rollbackFw('${esc(v.name)}', true)">Dry-Run</button> <button class="btn-sm btn-warn" onclick="rollbackFw('${esc(v.name)}', false)">Activate</button>`}</td>
+    </tr>
+  `).join("");
+}
+
+async function rollbackFw(version, dryRun) {
+  if (!selectedIp) return;
+  if (!dryRun && !confirm(`Switch /app/firmware/current on ${selectedIp} to '${version}' and reboot?`)) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/firmware/rollback`, {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({to: version, reboot: true, dry_run: dryRun})
+  });
+  const data = await res.json();
+  showResult("fw-result", JSON.stringify(data, null, 2), !res.ok);
+  if (res.ok && !dryRun) { toast(`Rolled back to ${version}`, false); loadMinerFirmware(); }
+}
+
+async function submitFirmwareUpload(dryRun) {
+  if (!selectedIp) return;
+  const dir = document.getElementById("fw-path-input").value.trim();
+  if (!dir) { showResult("fw-result", "Select or browse a firmware folder first.", true); return; }
+  const keepSettings = document.getElementById("fw-keep-settings").checked;
+  const payload = {
+    dir,
+    overwrite_global: !keepSettings,
+    reboot: document.getElementById("fw-reboot").checked,
+    dry_run: dryRun,
+  };
+  if (!dryRun && !confirm(`Upload control-board firmware from:\n${dir}\nto ${selectedIp}${payload.reboot ? " and REBOOT" : ""}?`)) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/firmware/upload`, {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) { showResult("fw-result", JSON.stringify(data, null, 2), true); return; }
+  if (dryRun) {
+    showResult("fw-result", JSON.stringify(data, null, 2), false);
+  } else if (data.job) {
+    activeFwJobId = data.job.id;
+    renderJobProgress("fw", data.job);
+    pollJobs();
+  }
+}
+
+// ---- Hashboard Images (.img) ----
+
+async function loadMinerImages() {
+  if (!selectedIp) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/images`);
+  const data = await res.json();
+  if (!res.ok) {
+    document.getElementById("img-remote-tbody").innerHTML = `<tr><td colspan="3" class="muted">Error: ${esc(data.error)}</td></tr>`;
+    return;
+  }
+  document.getElementById("img-remote-tbody").innerHTML = (data.images || []).map(im => `
+    <tr>
+      <td class="mono">${esc(im.name)}</td>
+      <td class="mono muted">${im.size_mb} MiB</td>
+      <td>
+        <button class="btn-sm" onclick="submitImageBurn(true, '${esc(im.name)}')">Dry-Run</button>
+        <button class="btn-sm btn-warn" onclick="submitImageBurn(false, '${esc(im.name)}')">Burn</button>
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="3" class="muted">No .img files in /app/image/</td></tr>`;
+}
+
+async function submitImageBurn(dryRun, remoteName) {
+  if (!selectedIp) return;
+  const imgPath = remoteName ? null : document.getElementById("img-path-input").value.trim();
+  if (!remoteName && !imgPath) { showResult("img-result", "Select or browse a local .img file first.", true); return; }
+  const desc = remoteName ? `/app/image/${remoteName} (already on board)` : imgPath;
+  if (!dryRun && !confirm(`START HASHBOARD IMAGE BURN on ${selectedIp}?\n\nSource: ${desc}\n\nBurning takes 40-60 MINUTES. Do NOT power off the machine while programming.`)) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/images/burn`, {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({img_path: imgPath, remote_name: remoteName, dry_run: dryRun})
+  });
+  const data = await res.json();
+  if (!res.ok) { showResult("img-result", JSON.stringify(data, null, 2), true); return; }
+  if (dryRun) {
+    showResult("img-result", JSON.stringify(data, null, 2), false);
+  } else if (data.job) {
+    activeImgJobId = data.job.id;
+    renderJobProgress("img", data.job);
+    pollJobs();
+  }
+}
+
+// ---- Backups ----
+
+async function loadMinerBackups() {
+  if (!selectedIp) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/backups`);
+  const data = await res.json();
+  document.getElementById("backups-tbody").innerHTML = (data.backups || []).map(b => `
+    <tr>
+      <td class="mono">${esc(b.timestamp)}</td>
+      <td class="mono">${esc(b.current_firmware)}</td>
+      <td class="muted">${(b.files || []).length} files</td>
+      <td>${esc(b.note || "")}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="4" class="muted">No backups yet.</td></tr>`;
+}
+
+async function createManualBackup() {
+  if (!selectedIp) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/backup`, {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({note: "manual dashboard snapshot"})
+  });
+  const data = await res.json();
+  if (res.ok) { toast("Backup snapshot saved!", false); loadMinerBackups(); }
+  else toast("Backup failed: " + (data.error || ""), true);
+}
+
+// ---- Background Jobs ----
+
+function renderJobProgress(prefix, job) {
+  const wrap = document.getElementById(`${prefix}-progress`);
+  wrap.classList.add("show");
+  document.getElementById(`${prefix}-prog-title`).textContent =
+    `${job.kind === "firmware_upload" ? "Firmware Upload" : "Hashboard Burn"} · ${job.status.toUpperCase()} (${job.phase})`;
+  document.getElementById(`${prefix}-prog-pct`).textContent = `${job.percent}%`;
+  document.getElementById(`${prefix}-prog-fill`).style.width = `${job.percent}%`;
+  document.getElementById(`${prefix}-prog-msg`).textContent = `${job.message} (${job.elapsed_seconds}s elapsed)`;
+  const logEl = document.getElementById(`${prefix}-prog-log`);
+  logEl.textContent = (job.logs || []).join("\n");
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+async function restoreActiveJobs() {
+  if (!selectedIp) return;
+  const res = await fetch(`/api/jobs?ip=${encodeURIComponent(selectedIp)}`);
+  const data = await res.json();
+  for (const job of (data.jobs || [])) {
+    if (job.kind === "firmware_upload" && !activeFwJobId) { activeFwJobId = job.id; renderJobProgress("fw", job); }
+    if (job.kind === "image_burn" && !activeImgJobId) { activeImgJobId = job.id; renderJobProgress("img", job); }
+  }
+}
+
+async function pollJobs() {
+  if (activeFwJobId) {
+    const job = await fetch(`/api/jobs/${encodeURIComponent(activeFwJobId)}`).then(r => r.json());
+    if (job && job.id) {
+      renderJobProgress("fw", job);
+      if (job.status === "done") { toast("Firmware upload complete!", false); loadMinerFirmware(); activeFwJobId = null; }
+      else if (job.status === "error") { toast("Firmware upload failed!", true); activeFwJobId = null; }
+    }
+  }
+  if (activeImgJobId) {
+    const job = await fetch(`/api/jobs/${encodeURIComponent(activeImgJobId)}`).then(r => r.json());
+    if (job && job.id) {
+      renderJobProgress("img", job);
+      if (job.status === "done") { toast("Hashboard image burn complete!", false); loadMinerImages(); activeImgJobId = null; }
+      else if (job.status === "error") { toast("Hashboard burn failed!", true); activeImgJobId = null; }
+    }
+  }
+}
+
+// ---- Miner Management & Control ----
+
+async function addMiner() {
+  const input = document.getElementById("add-ip");
+  const ip = input.value.trim();
+  if (!ip) return;
+  await fetch("/api/miners/add", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ip})});
+  input.value = "";
+  selectedIp = ip;
+  loadedForIp = null;
+  toast(`Added ${ip}`, false);
+  refreshAll();
+}
+
+async function triggerScan() {
+  toast("Scanning subnet…", false);
+  const res = await fetch("/api/miners/scan", {method:"POST", headers:{"Content-Type":"application/json"}, body: "{}"}).then(r => r.json());
+  if (res.found && res.found.length && !selectedIp) selectedIp = res.found[0].ip;
+  toast(`Scan found ${(res.found || []).length} miner(s)`, false);
+  refreshAll();
+}
+
+async function sendControl(action) {
+  if (!selectedIp) return;
+  if (["stop", "reboot"].includes(action) && !confirm(`Confirm '${action}' on ${selectedIp}?`)) return;
+  const res = await fetch(`/api/miners/${encodeURIComponent(selectedIp)}/control`, {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({action})
+  });
+  const data = await res.json();
+  if (!res.ok) toast("Control blocked: " + (data.error || res.statusText), true);
+  else toast(`Action '${action}' succeeded`, false);
+  refreshAll();
+}
+
+refreshAll();
+setInterval(refreshAll, 5000);
+setInterval(pollJobs, 1000);
+</script>
+</body>
+</html>

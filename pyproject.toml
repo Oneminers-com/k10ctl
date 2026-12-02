@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "k10ctl"
+version = "0.1.0"
+description = "macOS-native CLI and telemetry dashboard for SuperScalar K10 (Clouder CRS10) FPGA miners"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = []
+
+[project.scripts]
+k10ctl = "k10ctl.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+k10ctl = ["web/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,65 @@
+# Example configuration for k10ctl.
+# Copy to ~/.k10ctl/config.toml (chmod 600) or run: k10ctl config init
+
+[ftp]
+user = "clouder"
+password = "CHANGE_ME"
+port = 21
+timeout = 10.0
+
+[api]
+manager_port = 5511
+miner_ports = [5512, 5513, 5514]
+udp_port = 5510
+timeout = 2.5
+# Optional AES API password (only enable if setApiPassword was configured on the miner)
+password = ""
+
+[scan]
+subnets = ["192.168.1.0/24"]
+broadcast_timeout = 1.5
+tcp_timeout = 0.35
+workers = 64
+
+[algos]
+# Algorithms kept in config, not hardcoded in application logic.
+list = ["alep", "karlsen", "rxd", "blake3", "kaspa", "ton", "odocrypt", "wala"]
+
+[algos.limits]
+alep = { max_freq = 360, default_freq = 350, default_voltage = 0.80 }
+karlsen = { max_freq = 340, default_freq = 320, default_voltage = 0.80 }
+rxd = { max_freq = 320, default_freq = 300, default_voltage = 0.80 }
+blake3 = { max_freq = 420, default_freq = 400, default_voltage = 0.80 }
+kaspa = { max_freq = 380, default_freq = 370, default_voltage = 0.80 }
+ton = { max_freq = 360, default_freq = 340, default_voltage = 0.80 }
+odocrypt = { max_freq = 280, default_freq = 260, default_voltage = 0.80 }
+wala = { max_freq = 260, default_freq = 240, default_voltage = 0.80 }
+
+[pool_params]
+default = "-p x --dev-debug --hash-error-period 600 --hash-error-max 30"
+fish = "--easy-target 0x7fffffff --f2pool-kaspa"
+"666pool" = "--666pool-kaspa"
+icemining = "-J 1000 --pool_type icemining"
+humpool = "-J 1000 --pool_type humpool"
+
+[alerts]
+board_temp_max = 60.0
+psu_temp_max = 90.0
+chip_temp_max = 85.0
+non_mining_minutes = 20
+fan_rpm_min = 1000
+fan_rpm_max = 9000
+hash_error_burst = 100
+macos_notify = true
+
+[dashboard]
+host = "127.0.0.1"
+port = 8510
+poll_interval_seconds = 10
+retention_days = 30
+miners = ["192.168.1.50"]
+
+[paths]
+# Optional local folders scanned for the dashboard Firmware / Hashboard Image dropdowns
+firmware_dirs = []
+image_dirs = []
